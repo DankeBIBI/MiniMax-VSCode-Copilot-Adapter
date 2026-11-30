@@ -1,0 +1,94 @@
+{
+  "name": "minimax-vscode-copilot-adapter",
+  "displayName": "MiniMax Copilot Adapter",
+  "description": "Use MiniMax models in GitHub Copilot Chat. Enter your API key and pick a model.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "author": {
+    "name": "DANKEBIBI",
+    "email": "1580074116@qq.com"
+  },
+  "private": true,
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DankeBIBI/MiniMax-VSCode-Copilot-Adapter.git"
+  },
+  "keywords": ["minimax", "copilot", "llm", "provider", "language-models"],
+  "engines": {
+    "vscode": "^1.111.0"
+  },
+  "enabledApiProposals": ["languageModelThinkingPart"],
+  "extensionKind": ["workspace", "ui"],
+  "categories": ["AI", "Chat"],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguageModelChatProvider:minimax"
+  ],
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "minimax",
+        "displayName": "MiniMax",
+        "managementCommand": "minimaxAdapter.setApiKey"
+      }
+    ],
+    "commands": [
+      { "command": "minimaxAdapter.setApiKey", "title": "MiniMax: Set API Key" },
+      { "command": "minimaxAdapter.refreshModels", "title": "MiniMax: Refresh Models" },
+      { "command": "minimaxAdapter.showUsage", "title": "MiniMax: Show Usage" },
+      { "command": "minimaxAdapter.refreshUsage", "title": "MiniMax: Refresh Usage" },
+      { "command": "minimaxAdapter.signIn", "title": "MiniMax: Sign In" },
+      { "command": "minimaxAdapter.clearModelSpeeds", "title": "MiniMax: Clear Model Speed Data" }
+    ],
+    "configuration": {
+      "title": "MiniMax Copilot Adapter",
+      "properties": {
+        "minimaxAdapter.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "MiniMax API key. Leave empty to use the key saved by 'Set API Key' (SecretStorage)."
+        },
+        "minimaxAdapter.baseUrl": {
+          "type": "string",
+          "default": "https://api.minimax.cn/anthropic",
+          "description": "MiniMax Anthropic-compatible endpoint base URL."
+        },
+        "minimaxAdapter.maxTokens": {
+          "type": "number",
+          "default": 16384,
+          "minimum": 1024,
+          "description": "Maximum output tokens per request."
+        },
+        "minimaxAdapter.visibleModels": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Model IDs to show in the picker. Empty = show all models."
+        },
+        "minimaxAdapter.timeoutMs": {
+          "type": "number",
+          "default": 600000,
+          "minimum": 30000,
+          "description": "Upstream request timeout in milliseconds."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "node esbuild.mjs",
+    "watch": "npm run build -- --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "package": "npm run typecheck && npx --yes @vscode/vsce@latest package --no-dependencies -o minimax-vscode-copilot-adapter-%npm_package_version%.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.111.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.0"
+  }
+}
