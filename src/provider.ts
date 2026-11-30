@@ -142,6 +142,7 @@ export class MiniMaxChatProvider implements vscode.LanguageModelChatProvider, vs
     let firstTokenAt = 0;
     let lastTokenAt = 0;
     let outputTokens = 0;
+    let usageAt = 0;
     const handlers: IStreamHandlers = {
       onText: (text) => {
         const now = Date.now();
@@ -165,7 +166,12 @@ export class MiniMaxChatProvider implements vscode.LanguageModelChatProvider, vs
         progress.report(new vscode.LanguageModelToolCallPart(id, name, safeParseObject(input)));
       },
       onUsage: (_input, output) => {
-        if (output > 0) outputTokens = output;
+        // 服务端给出的真实输出 token 数（含 thinking 与工具参数），在流末尾上报；
+        // 同时记录到达时刻，作为生成窗口的终点。
+        if (output > 0) {
+          outputTokens = output;
+          usageAt = Date.now();
+        }
       },
     };
 
@@ -212,10 +218,15 @@ export class MiniMaxChatProvider implements vscode.LanguageModelChatProvider, vs
       });
     } finally {
       cancelSub.dispose();
-      const spanMs = Math.max(1_000, lastTokenAt - firstTokenAt);
+      // 分子优先用服务端上报的真实输出 token（含 thinking/工具参数），
+      // 缺失时退回按字符估算的流式增量；两者都以「首个 token → usage 到达」为窗口。
+      // 首末 token 间隔过短说明 SSE 被缓冲成大块，无法得知真实生成耗时，此时不记录，
+      // 避免用 1 秒下限或端到端耗时猜出一个虚高的速率。
       const generatedTokens = outputTokens > 0 ? outputTokens : requestTokens;
-      if (firstTokenAt > 0 && generatedTokens > 0) {
-        this.modelSpeedStore?.record(model.id, generatedTokens / (spanMs / 1_000));
+      const endAt = usageAt > 0 ? usageAt : lastTokenAt;
+      const generationMs = endAt - firstTokenAt;
+      if (firstTokenAt > 0 && generatedTokens > 0 && generationMs >= 150) {
+        this.modelSpeedStore?.record(model.id, generatedTokens / (generationMs / 1_000));
       }
     }
   }

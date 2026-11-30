@@ -30,7 +30,7 @@ npm install
 npm run build
 ```
 
-按 `F5` 启动扩展开发宿主，或安装打包好的 `.vsix`。`npm run build` 会同时产出 `out/extension.js` 和 `out/upstream.mjs`，后者是流式请求必需的。
+按 `F5` 启动扩展开发宿主，或安装打包好的 `.vsix`。`npm run build` 会同时产出 `out/extension.js` 和 `out/upstream.mjs`，后者是流式请求必需的；`npm run watch` 以监听模式增量重建。
 
 ## 配置 API Key
 
@@ -55,21 +55,25 @@ npm run build
 
 运行 `MiniMax: Show Usage` 打开 Webview 仪表盘，包含：
 
-- **本地统计**：请求数、成功/失败、错误率、延迟、Token 消耗（输入/输出/思考）、实时速率
-- **模型速度**：按模型记录的最高/最低 tokens/s（本地持久化）
-- **官方用量**（需 Cookie）：订阅配额（5h/周限额 + 重置倒计时）、积分余额
+- **限额**：会话（5 小时滚动）、每周、每月配额条与重置倒计时，以及输入/输出 Token 占比
+- **总览**：本期语言模型 Token 总量、缓存命中率、活跃模型数
+- **明细**：每小时 Token 趋势图，以及用 SVG 方格绘制的每日调用热力图
+- **模型占比**：本期各模型 Token 占比
+- **模型速度**：按模型记录的峰值与典型 tokens/s（本地持久化）
 
-官方接口靠 `platform.minimax.cn` 登录态 Cookie 鉴权。运行 `MiniMax: Set Cookie`，从浏览器粘贴 Cookie 即可加载；输入空内容则清除。Cookie 存入 VS Code SecretStorage。
+官方用量依赖 `platform.minimax.cn` 的登录态。运行 `MiniMax: Sign In`，在自动打开的受控浏览器中完成登录，抓取到的用量快照存入 VS Code SecretStorage。
 
 命令：
 
 - `MiniMax: Show Usage` — 打开仪表盘
 - `MiniMax: Refresh Usage` — 重新加载官方用量
-- `MiniMax: Set Cookie` — 保存或清除登录 Cookie
+- `MiniMax: Sign In` — 通过受控浏览器登录并抓取用量
+- `MiniMax: Set Cookie` — `MiniMax: Sign In` 的别名
+- `MiniMax: Set API Key` — 设置、清除 API Key 或打开设置项
 - `MiniMax: Refresh Models` — 刷新模型目录
-- `MiniMax: Clear Model Speed Data` — 清除记录的最高/最低速率
+- `MiniMax: Clear Model Speed Data` — 清除记录的速率统计
 
-统计口径：速率按最近一次响应的服务端 `output_tokens` 除以生成时间窗计算，时间窗有 1 秒下限以避免毫秒级抖动放大；思考 token 单独展示，不重复计入速率分子。
+统计口径：速率 = 服务端上报的 `output_tokens` ÷ 生成时间窗（首个 token → usage 事件）。若 SSE 被缓冲成大块导致真实生成耗时无法得知，该次请求会被跳过而不是估算出虚高值。典型速率用指数滑动平均计算，单次异常不会永久拉偏读数。
 
 ## 验证
 

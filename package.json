@@ -15,7 +15,16 @@
     "type": "git",
     "url": "https://github.com/DankeBIBI/MiniMax-VSCode-Copilot-Adapter.git"
   },
-  "keywords": ["minimax", "copilot", "llm", "provider", "language-models"],
+  "homepage": "https://github.com/DankeBIBI/MiniMax-VSCode-Copilot-Adapter#readme",
+  "bugs": {
+    "url": "https://github.com/DankeBIBI/MiniMax-VSCode-Copilot-Adapter/issues"
+  },
+  "qna": "https://github.com/DankeBIBI/MiniMax-VSCode-Copilot-Adapter/issues",
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
+  "keywords": ["minimax", "copilot", "llm", "provider", "language-models", "usage", "statistics"],
   "engines": {
     "vscode": "^1.111.0"
   },
@@ -40,6 +49,7 @@
       { "command": "minimaxAdapter.refreshModels", "title": "MiniMax: Refresh Models" },
       { "command": "minimaxAdapter.showUsage", "title": "MiniMax: Show Usage" },
       { "command": "minimaxAdapter.refreshUsage", "title": "MiniMax: Refresh Usage" },
+      { "command": "minimaxAdapter.setCookie", "title": "MiniMax: Set Cookie" },
       { "command": "minimaxAdapter.signIn", "title": "MiniMax: Sign In" },
       { "command": "minimaxAdapter.clearModelSpeeds", "title": "MiniMax: Clear Model Speed Data" }
     ],

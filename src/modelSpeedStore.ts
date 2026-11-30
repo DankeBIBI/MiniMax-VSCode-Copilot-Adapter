@@ -39,7 +39,8 @@ export class ModelSpeedStore {
     const existing = this.data.get(model);
     if (existing) {
       existing.peak = Math.max(existing.peak, rate);
-      existing.low = Math.min(existing.low, rate);
+      // 用指数滑动平均更新典型值：一次性异常（如被取消的极短请求）不会永久拉低读数。
+      existing.low = existing.low * 0.7 + rate * 0.3;
       existing.samples += 1;
       existing.updatedAt = Date.now();
     } else {

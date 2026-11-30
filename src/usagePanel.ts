@@ -192,11 +192,12 @@ function heatmap(points: readonly TrendPoint[], s: ReturnType<typeof strings>): 
   const grid = new Map<string, TrendPoint>();
   for (const cell of cells) grid.set(`${cell.week}:${cell.day}`, cell.point);
 
-  // 用 SVG + viewBox 绘制：格子按实际像素绘制并保持正方形，只在空间不足时等比缩小。
-  const cell = 12;
-  const gap = 3;
+  // 用 SVG + viewBox 绘制：格子尺寸固定为 cell 像素，横纵间隙统一为 gap，
+  // 整体宽度铺满父容器（宽度不足时等比缩小），保证任何容器下横纵边距始终一致。
+  const cell = 14;
+  const gap = 4;
   const gutter = 18;
-  const headerH = 13;
+  const headerH = 14;
   const width = gutter + weekCount * cell + (weekCount - 1) * gap;
   const height = headerH + 7 * cell + 6 * gap;
   const xOf = (w: number): number => gutter + w * (cell + gap);
@@ -211,7 +212,7 @@ function heatmap(points: readonly TrendPoint[], s: ReturnType<typeof strings>): 
     if (!month || month === lastMonth) continue;
     lastMonth = month;
     monthLabels.push(
-      `<text x="${xOf(w) + cell / 2}" y="${headerH - 5}" text-anchor="middle">${escapeHtml(month)}</text>`,
+      `<text x="${xOf(w) + cell / 2}" y="${headerH - 4}" text-anchor="middle">${escapeHtml(month)}</text>`,
     );
   }
 
@@ -231,7 +232,7 @@ function heatmap(points: readonly TrendPoint[], s: ReturnType<typeof strings>): 
   ).join('');
 
   return `<div class="heat-wrap">
-    <svg class="heat-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" role="img">
+    <svg class="heat-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" role="img">
       ${monthLabels.join('')}
       ${dayLabels}
       ${rects}
@@ -274,18 +275,27 @@ function speedChart(store: ModelSpeedStore | undefined, s: ReturnType<typeof str
   if (rows.length === 0) {
     return `<p class="empty">${s.noSpeedData}</p>`;
   }
-  const max = Math.max(...rows.map((r) => r.peak), 1);
+  const max = Math.max(...rows.map((r) => Math.max(r.peak, r.low)), 1);
   const bars = rows.map((r) => {
+    // low 现在是典型速率的指数滑动平均，可能短暂高于历史峰值，先钳制再绘图。
+    const typical = Math.min(r.low, r.peak);
     const peakPct = Math.round((r.peak / max) * 100);
-    const lowPct = Math.round((r.low / max) * 100);
+    const hasRange = r.samples > 1 && typical < r.peak;
+    const typicalPct = hasRange ? Math.round((typical / max) * 100) : 0;
+    const typicalBar = hasRange
+      ? `<div class="speed-low" style="width:${typicalPct}%" title="${s.low}: ${typical.toFixed(1)} t/s"></div>`
+      : '';
+    const valueText = hasRange
+      ? `${s.peak} ${r.peak.toFixed(1)} · ${s.low} ${typical.toFixed(1)}`
+      : `${r.peak.toFixed(1)} t/s`;
     return `
       <div class="speed-row">
         <div class="speed-label" title="${escapeHtml(r.model)}">${escapeHtml(r.model)}</div>
-        <div class="speed-bars">
+        <div class="speed-bars${hasRange ? '' : ' single'}">
           <div class="speed-peak" style="width:${peakPct}%" title="${s.peak}: ${r.peak.toFixed(1)} t/s"></div>
-          <div class="speed-low" style="width:${lowPct}%" title="${s.low}: ${r.low.toFixed(1)} t/s"></div>
+          ${typicalBar}
         </div>
-        <div class="speed-vals">${s.peak} ${r.peak.toFixed(1)} · ${s.low} ${r.low.toFixed(1)}</div>
+        <div class="speed-vals">${valueText}</div>
       </div>`;
   }).join('');
   return `<div class="speed-chart">${bars}</div>`;
@@ -333,7 +343,9 @@ function buildHtml(data: UsageData | undefined, error: string | undefined, store
       .speed-row { display: grid; grid-template-columns: minmax(90px, 180px) 1fr auto; gap: 12px; align-items: center; }
       .speed-label { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .speed-bars { position: relative; height: 20px; background: var(--vscode-panel-border); border-radius: 4px; }
+      .speed-bars.single { height: 10px; }
       .speed-peak { position: absolute; top: 0; left: 0; height: 10px; background: var(--vscode-charts-green); border-radius: 4px 4px 0 0; }
+      .speed-bars.single .speed-peak { height: 100%; border-radius: 4px; }
       .speed-low { position: absolute; bottom: 0; left: 0; height: 10px; background: var(--vscode-charts-blue); border-radius: 0 0 4px 4px; }
       .speed-vals { font-size: 11px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
@@ -353,7 +365,6 @@ function buildHtml(data: UsageData | undefined, error: string | undefined, store
       @media (max-width: 860px) { .charts { grid-template-columns: 1fr; } }
       .chart-card { border: 1px solid var(--vscode-panel-border); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; min-height: 0; }
       .chart-card .heat-wrap { flex: 1; max-width: none; min-height: 0; }
-      .chart-card .heat-svg { flex: 0 1 auto; }
       .chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
       .chart-title { font-size: 13px; font-weight: 600; }
       .chart-meta { font-size: 11px; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
@@ -369,8 +380,8 @@ function buildHtml(data: UsageData | undefined, error: string | undefined, store
       .trend-axis { display: flex; gap: 3px; margin-top: 6px; }
       .trend-axis-item { flex: 1; min-width: 6px; font-size: 9px; color: var(--vscode-descriptionForeground); text-align: center; white-space: nowrap; overflow: visible; }
 
-      .heat-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; flex: 1 1 auto; min-height: 0; }
-      .heat-svg { max-width: 100%; height: auto; margin: 0 auto; font-size: 9px; fill: var(--vscode-descriptionForeground); overflow: visible; }
+      .heat-wrap { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; }
+      .heat-svg { display: block; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; max-width: 460px; margin: 0 auto; font-size: 9px; fill: var(--vscode-descriptionForeground); overflow: visible; }
       .heat-svg .cell { fill: var(--mm-pink-6); }
       .heat-svg .cell.empty { fill: transparent; }
       .heat-svg .cell.lv0 { fill: var(--mm-pink-6); }
@@ -380,7 +391,7 @@ function buildHtml(data: UsageData | undefined, error: string | undefined, store
       .heat-svg .cell.lv4 { fill: var(--mm-pink); }
       .heat-svg .cell:hover { stroke: var(--vscode-foreground); stroke-width: 1; }
       .heat-legend { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--vscode-descriptionForeground); flex: 0 0 auto; }
-      .heat-legend .heat-cell { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+      .heat-legend .heat-cell { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0; }
       .heat-cell.lv0 { background: var(--mm-pink-6); }
       .heat-cell.lv1 { background: var(--mm-pink-5); }
       .heat-cell.lv2 { background: var(--mm-pink-3); }

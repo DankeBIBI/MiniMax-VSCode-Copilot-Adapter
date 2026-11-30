@@ -30,7 +30,7 @@ npm install
 npm run build
 ```
 
-Press `F5` to launch the Extension Development Host, or install the packaged `.vsix` from the Extensions view. `npm run build` produces both `out/extension.js` and `out/upstream.mjs`; the latter is required for streaming requests.
+Press `F5` to launch the Extension Development Host, or install the packaged `.vsix` from the Extensions view. `npm run build` produces both `out/extension.js` and `out/upstream.mjs`; the latter is required for streaming requests. `npm run watch` rebuilds incrementally on change.
 
 ## Configure API Key
 
@@ -55,21 +55,25 @@ Optional settings (search `minimaxAdapter` in Settings):
 
 Run `MiniMax: Show Usage` to open the Webview dashboard. It shows:
 
-- **Local statistics**: request count, success/failed, error rate, latency, tokens (input/output/thinking), live rate
-- **Model speed**: per-model peak/low tokens-per-second (persisted locally)
-- **Official usage** (requires cookie): subscription quota (5h/weekly with reset countdown), credit balance
+- **Limits**: session (5-hour rolling), weekly, and monthly quota bars with reset countdowns, plus the input/output token ratio
+- **Overview**: language-model token volume, cache hit rate, and active models for the period
+- **Details**: hourly token trend chart and a daily call heatmap rendered as an SVG grid of square cells
+- **Model breakdown**: token share per model for the period
+- **Model speed**: per-model peak and typical tokens-per-second (persisted locally)
 
-Official endpoints are authenticated by the `platform.minimax.cn` login cookie. Run `MiniMax: Set Cookie` and paste the cookie from your browser to load them. Cookies are stored in VS Code SecretStorage.
+Official usage is authenticated by the `platform.minimax.cn` login session. Run `MiniMax: Sign In` and complete the login in the controlled browser that opens; the captured usage snapshot is stored in VS Code SecretStorage.
 
 Commands:
 
 - `MiniMax: Show Usage` — open the dashboard
 - `MiniMax: Refresh Usage` — reload official usage
-- `MiniMax: Set Cookie` — save or clear the login cookie (empty input clears it)
+- `MiniMax: Sign In` — sign in via the controlled browser and capture usage
+- `MiniMax: Set Cookie` — alias of `MiniMax: Sign In`
+- `MiniMax: Set API Key` — set, clear, or open settings for the API key
 - `MiniMax: Refresh Models` — refresh the model catalog
-- `MiniMax: Clear Model Speed Data` — clear recorded peak/low rates
+- `MiniMax: Clear Model Speed Data` — clear recorded speed statistics
 
-Rate is computed from the server-reported `output_tokens` divided by the generation window, with a 1-second floor to avoid millisecond-level jitter amplification. Thinking tokens are shown separately and not double-counted in the rate numerator.
+Rate is computed from the server-reported `output_tokens` divided by the generation window (first token → usage event). When the stream arrives in large buffered chunks the real generation time is unknown, so such requests are skipped instead of being estimated. The typical rate is an exponential moving average, so a single outlier does not permanently skew the reading.
 
 ## Verification
 
